@@ -2,7 +2,7 @@ from pathlib import Path
 current_dir = Path.cwd()
 
 class CacheStorage():
-    def __init__(self, target_dir:str):
+    def __init__(self, target_dir:str, url):
         self.target_dir = target_dir
         self.objects_dir = current_dir / self.target_dir / 'objects'
         self.metadata_dir = current_dir / self.target_dir / 'metadata'
