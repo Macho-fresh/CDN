@@ -2,6 +2,7 @@ from pathlib import Path
 current_dir = Path.cwd()
 import hashlib
 import json
+import time
 
 class CacheStorage():
     def __init__(self, target_dir:str):
@@ -26,17 +27,48 @@ class CacheStorage():
         hex_digest = self.cache_key(url)
         return self.metadata_dir / f'{hex_digest}.json'
 
-    def store(self, url, bytes, metadata):
+    def store(self, url, content, metadata):
         object_path = self.get_object_path(url)
         metadata_path = self.get_metadata_path(url)
 
-        object_path.write_bytes(bytes)
+        object_path.write_bytes(content)
 
         with open(metadata_path, 'w', encoding='utf-8') as file:
             json.dump(metadata, file, indent=4)
 
-cache = CacheStorage('cache')
-print(cache.get_object_path('https://example.com'))
-print(cache.get_metadata_path('https://example.com'))
+    def get(self, url):
+        metadata_file = self.get_metadata_path(url)
+        object_file =  self.get_object_path(url)
 
+        
+        if metadata_file.exists() and object_file.exists():
+            with open(metadata_file, 'r', encoding='utf-8') as file:
+                data = json.load(file)
+                fresh = time.time() <= data['cached_at'] + data['ttl']
+                if fresh:
+                    return data, Path(object_file).read_bytes(), 'FRESH'
+                else:
+                    return 'STALE'
+        else:
+            return 'MISS'
+
+    def delete(self, url):
+        metadata_file = self.get_metadata_path(url)
+        object_file =  self.get_object_path(url)
+
+        if metadata_file.exists():
+            metadata_file.unlink(missing_ok=True)
+
+            return 'DELETED'
+        if object_file.exists():
+            object_file.unlink(missing_ok=True)
+
+            return 'DELETED'
+        else:
+            return 'CACHE ENTRY NOT FOUND'
+
+
+cache = CacheStorage('cache')
+print(cache.get('https://example.com'))
+print(time.time())
 # next implementation store()
