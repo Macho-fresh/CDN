@@ -1,6 +1,7 @@
 from pathlib import Path
 current_dir = Path.cwd()
 import hashlib
+import json
 
 class CacheStorage():
     def __init__(self, target_dir:str):
@@ -24,7 +25,15 @@ class CacheStorage():
     def get_metadata_path(self, url):
         hex_digest = self.cache_key(url)
         return self.metadata_dir / f'{hex_digest}.json'
-        
+
+    def store(self, url, bytes, metadata):
+        object_path = self.get_object_path(url)
+        metadata_path = self.get_metadata_path(url)
+
+        object_path.write_bytes(bytes)
+
+        with open(metadata_path, 'w', encoding='utf-8') as file:
+            json.dump(metadata, file, indent=4)
 
 cache = CacheStorage('cache')
 print(cache.get_object_path('https://example.com'))
