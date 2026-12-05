@@ -48,7 +48,7 @@ class CacheStorage():
                 if fresh:
                     return data, Path(object_file).read_bytes(), 'FRESH'
                 else:
-                    return 'STALE'
+                    return data, Path(object_file).read_bytes(), 'STALE'
         else:
             return 'MISS'
 
