@@ -1,8 +1,60 @@
 import aiohttp
 import asyncio
+from aiohttp import web
+from multidict import CIMultiDictProxy, CIMultiDict
+from cache_storage import CacheStorage
+import time
 
-origin = 'http://127.0.0.1:8000/'
-async def edge_server():
+origin = 'http://127.0.0.1:8000'
+
+def filter_headers(headers, extra_headers=None):
+    filtered_headers = CIMultiDict()
+
+    to_remove = ['connection', 'transfer-encoding', 'keep-alive', 'upgrade']
+    for k,v in headers:
+        if k.lower() == 'connection':
+            extra = v.split(',')
+            for i in extra:
+                to_remove.append(i.lower().strip())
+    if extra_headers:
+        to_remove.extend(extra_headers)
+
+    for k,v in headers:
+        if k.lower() not in to_remove:
+            filtered_headers.add(k,v)
+    filtered_headers = CIMultiDictProxy(filtered_headers)
+    return filtered_headers
+
+
+cache = CacheStorage('cache')
+
+async def edge_server(request):
     async with aiohttp.ClientSession() as session:
-        async with session.get(origin) as response:
-            
+        body = await request.read()
+        headers = request.headers.items()
+        
+        client_headers = filter_headers(headers, extra_headers={'host'})
+        if request.method == 'GET':
+            url = f'{origin}{request.path_qs}'
+            to_return = cache.get(url)
+            # print(to_return)
+            if to_return == 'MISS':
+                async with session.request(request.method, f'{origin}{request.path_qs}', data=body, headers = client_headers) as response:
+                    body = await response.read()
+                    h = response.headers.items()
+                    origin_headers = filter_headers(h)
+                    cached_at = time.time()
+                    cache.store(url=url, content=body, metadata={'ttl': 60, 'cached_at': cached_at, 'headers':dict(origin_headers), 'status': response.status})
+
+                    return web.Response(body=body, status = response.status, headers=origin_headers)
+            if to_return['status'] == 'FRESH':
+                return web.Response(body = to_return['data'], status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
+            # if to_return['status'] == 'STALE':
+            #     return web.Response(body = to_return['data'], status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
+                            
+
+
+app = web.Application()
+app.add_routes([web.route('*', '/{tail:.*}', edge_server)])
+
+web.run_app(app)
