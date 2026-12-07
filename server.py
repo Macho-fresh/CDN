@@ -69,8 +69,6 @@ async def edge_server(request):
                         return web.Response(body = body, status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
 
                             
-
-
 app = web.Application()
 app.add_routes([web.route('*', '/{tail:.*}', edge_server)])
 
