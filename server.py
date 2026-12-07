@@ -46,7 +46,7 @@ async def edge_server(request):
                     h = response.headers.items()
                     origin_headers = filter_headers(h)
                     cached_at = time.time()
-
+                    print(body)
                     cache.store(url=url, content=body, metadata={'ttl': 60, 'cached_at': cached_at, 'headers':dict(origin_headers), 'status': response.status})
 
                     return web.Response(body=body, status = response.status, headers=origin_headers)
@@ -72,15 +72,20 @@ async def edge_server(request):
                         "headers": dict(response.headers)
                     }
                     if response.status == 304:
+                        data2 = {}
+                        with open(metadata_path, 'r', encoding='utf-8') as file:
+                            data2 = json.load(file)
+                        
+                        data2['cached_at'] = cached_at
+
                         with open(metadata_path, 'w', encoding='utf-8') as file:
-                            json.dump(data, file, indent=4)
-                        to_return['metadata']['cached_at'] = time.time()
+                            json.dump(data2, file, indent=4)
+                            
                         return web.Response(body = to_return['data'], status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
                     
                     elif response.status == 200:
-                        with open(metadata_path, 'w', encoding='utf-8') as file:
-                            json.dump(data, file, indent=4)
-                        return web.Response(body = body, status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
+                        cache.store(url, body, data)
+                        return web.Response(body = body, status=response.status, headers=response.headers)
 
                             
 app = web.Application()
