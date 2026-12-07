@@ -46,9 +46,10 @@ class CacheStorage():
                 data = json.load(file)
                 fresh = time.time() <= data['cached_at'] + data['ttl']
                 if fresh:
-                    return data, Path(object_file).read_bytes(), 'FRESH'
+                    return {'metadata':data, 'data':Path(object_file).read_bytes(), 'status': 'FRESH'}
                 else:
-                    return data, Path(object_file).read_bytes(), 'STALE'
+                    return {'metadata':data, 'data':Path(object_file).read_bytes(), 'status': 'STALE'}
+
         else:
             return 'MISS'
 
