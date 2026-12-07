@@ -5,6 +5,7 @@ from multidict import CIMultiDictProxy, CIMultiDict
 from cache_storage import CacheStorage
 import time
 import hashlib
+import json
 
 origin = 'http://127.0.0.1:8000'
 
@@ -56,16 +57,29 @@ async def edge_server(request):
                 new_headers = CIMultiDict(client_headers)
                 new_headers.extend({"If-None-Match": e_tag})
                 h = CIMultiDictProxy(new_headers)
+                metadata_path = cache.get_metadata_path(url)
                 # print(h)
                 async with session.request(request.method, f'{origin}{request.path_qs}', data=body, headers = h) as response:
                     body = await response.read()
                     print(response)
+                    ttl = 60
+                    cached_at = time.time()
+                    status = response.status
+                    data = {
+                        "ttl" : ttl,
+                        "cached_at": cached_at,
+                        "status": status,
+                        "headers": dict(response.headers)
+                    }
                     if response.status == 304:
-                        return web.Response(body = to_return['data'], status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
-                    elif response.status == 200:
-                        to_return['metadata']['headers']['Etag'] = response.headers['Etag']
+                        with open(metadata_path, 'w', encoding='utf-8') as file:
+                            json.dump(data, file, indent=4)
                         to_return['metadata']['cached_at'] = time.time()
-                        to_return['metadata']['headers'] = response.headers
+                        return web.Response(body = to_return['data'], status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
+                    
+                    elif response.status == 200:
+                        with open(metadata_path, 'w', encoding='utf-8') as file:
+                            json.dump(data, file, indent=4)
                         return web.Response(body = body, status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
 
                             

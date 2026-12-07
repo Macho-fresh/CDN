@@ -70,6 +70,6 @@ class CacheStorage():
 
 
 cache = CacheStorage('cache')
-print(cache.get('https://example.com'))
-print(time.time())
+# print(cache.get('https://example.com'))
+# print(time.time())
 # next implementation store()
