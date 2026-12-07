@@ -4,6 +4,7 @@ from aiohttp import web
 from multidict import CIMultiDictProxy, CIMultiDict
 from cache_storage import CacheStorage
 import time
+import hashlib
 
 origin = 'http://127.0.0.1:8000'
 
@@ -44,13 +45,29 @@ async def edge_server(request):
                     h = response.headers.items()
                     origin_headers = filter_headers(h)
                     cached_at = time.time()
+
                     cache.store(url=url, content=body, metadata={'ttl': 60, 'cached_at': cached_at, 'headers':dict(origin_headers), 'status': response.status})
 
                     return web.Response(body=body, status = response.status, headers=origin_headers)
             if to_return['status'] == 'FRESH':
                 return web.Response(body = to_return['data'], status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
-            # if to_return['status'] == 'STALE':
-            #     return web.Response(body = to_return['data'], status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
+            if to_return['status'] == 'STALE':
+                e_tag = to_return['metadata']['headers']['Etag']
+                new_headers = CIMultiDict(client_headers)
+                new_headers.extend({"If-None-Match": e_tag})
+                h = CIMultiDictProxy(new_headers)
+                # print(h)
+                async with session.request(request.method, f'{origin}{request.path_qs}', data=body, headers = h) as response:
+                    body = await response.read()
+                    print(response)
+                    if response.status == 304:
+                        return web.Response(body = to_return['data'], status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
+                    elif response.status == 200:
+                        to_return['metadata']['headers']['Etag'] = response.headers['Etag']
+                        to_return['metadata']['cached_at'] = time.time()
+                        to_return['metadata']['headers'] = response.headers
+                        return web.Response(body = body, status=to_return['metadata']['status'], headers=to_return['metadata']['headers'])
+
                             
 
 
