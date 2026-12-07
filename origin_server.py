@@ -6,7 +6,7 @@ import hashlib
 
 async def origin_server(request):
     print(f'sending response to {request}')
-    text='Hello World'
+    text='Hello CDN'
     e_tag = hashlib.sha256(text.encode('utf-8')).hexdigest()
     for k,v in request.headers.items():
         if k.lower() == 'if-none-match':
